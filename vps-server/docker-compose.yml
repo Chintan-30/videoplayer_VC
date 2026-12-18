@@ -1,0 +1,28 @@
+services:
+  watch-together:
+    build: .
+    container_name: watch-together-vps
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    env_file:
+      - .env
+    volumes:
+      - ./videos:/srv/watch-together/videos
+      - ./data:/srv/watch-together/data
+
+  coturn:
+    image: coturn/coturn:4.6.2
+    container_name: watch-together-coturn
+    restart: unless-stopped
+    network_mode: host
+    command:
+      - -n
+      - --log-file=stdout
+      - --listening-port=3478
+      - --fingerprint
+      - --use-auth-secret
+      - --static-auth-secret=${TURN_STATIC_AUTH_SECRET:-change_me_turn_secret}
+      - --realm=${TURN_REALM:-watch.local}
+      - --min-port=49160
+      - --max-port=49200

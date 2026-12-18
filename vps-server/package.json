@@ -1,0 +1,19 @@
+{
+  "name": "watch-together-vps",
+  "version": "1.0.0",
+  "description": "Self-hosted Watch Together VPS signaling, HTTP Range video server, Companion PWA, and shared diagnostics backend",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test/*.test.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "dependencies": {
+    "busboy": "^1.6.0",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "ws": "^8.18.0"
+  }
+}

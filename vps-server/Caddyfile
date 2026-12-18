@@ -1,0 +1,18 @@
+{
+	email {$ACME_EMAIL:admin@watch-together.local}
+	# ZeroSSL first avoids Let's Encrypt's global 50-certs/week rate limit on *.sslip.io!
+	acme_ca https://acme.zerossl.com/v2/DV90
+}
+
+{$VPS_DOMAIN:watch-together-ai.132-226-187-22.sslip.io} {
+	encode zstd gzip
+
+	# Support large multi-GB movie uploads & WebSocket signaling without proxy timeouts
+	request_body {
+		max_size 10GB
+	}
+
+	reverse_proxy watch-together:3000 {
+		flush_interval -1
+	}
+}

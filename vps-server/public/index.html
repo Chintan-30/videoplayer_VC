@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0B0A0E" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+  <title>Watch Together — Companion PWA</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <main class="app-shell" id="homeView">
+    <header class="topbar">
+      <div class="brand">
+        <img src="/icon.svg" alt="Watch Together logo" />
+        <div>
+          <h1>Watch Together</h1>
+          <p>Companion Web App — No Android Install Needed</p>
+        </div>
+      </div>
+      <div class="pill" id="serverStatusPill">
+        <span class="dot" id="serverStatusDot"></span>
+        <span id="serverStatusText">Connecting…</span>
+      </div>
+    </header>
+
+    <!-- Pairing Card (shown until paired) -->
+    <section class="card" id="pairingCard">
+      <h2>One-Time Device Pairing</h2>
+      <p class="sub">Pair once with the Android app using a 6-digit code. Future calls connect directly without links.</p>
+      <div class="input-row">
+        <input type="text" id="displayNameInput" placeholder="Your name (e.g. Alex)" maxlength="32" />
+      </div>
+      <div class="input-row">
+        <input type="text" id="pairCodeInput" placeholder="Enter 6-digit pair code" maxlength="6" inputmode="numeric" />
+        <button class="btn btn-primary" id="joinPairBtn">Join Pair</button>
+      </div>
+      <div>
+        <button class="btn btn-secondary" id="createPairBtn">Or Generate 6-Digit Code Here</button>
+      </div>
+      <div id="generatedCodeBox" class="hidden">
+        <div class="mono-code" id="generatedCodeText">------</div>
+        <p class="sub">Enter this 6-digit code in the Watch Together Android app.</p>
+      </div>
+    </section>
+
+    <!-- Partner Direct Call Hero -->
+    <section class="card hero-partner hidden" id="partnerHeroCard">
+      <div>
+        <div class="pill" style="margin-bottom:10px;">
+          <span class="dot" id="partnerDot"></span>
+          <span id="partnerPresenceText">Offline</span>
+        </div>
+        <h2 id="partnerNameHeading">Paired Partner</h2>
+        <p class="sub" id="partnerSubText" style="margin-bottom:0;">Direct calling ready — no links required</p>
+      </div>
+      <div style="display:flex; gap:10px; flex-wrap:wrap;">
+        <button class="btn btn-primary" id="directCallBtn" disabled>Video Call</button>
+        <button class="btn btn-secondary" id="rejoinActiveBtn" class="hidden" style="display:none;">Rejoin Active Call</button>
+      </div>
+    </section>
+
+    <!-- Home Actions: VPS Video Library, Upload Video, Diagnostics -->
+    <section class="grid-actions">
+      <div class="card">
+        <h2>VPS Video Library</h2>
+        <p class="sub">Browse videos stored on your Oracle VPS and play directly.</p>
+        <button class="btn btn-secondary" id="openLibraryHomeBtn">Open Video Library</button>
+      </div>
+      <div class="card">
+        <h2>Upload Video</h2>
+        <p class="sub">Protected by your VPS configuration password — never saved locally.</p>
+        <button class="btn btn-secondary" id="openUploadHomeBtn">Upload to VPS</button>
+      </div>
+      <div class="card">
+        <h2>Diagnostics</h2>
+        <p class="sub">Merged redacted call timeline across Android, PWA &amp; VPS.</p>
+        <button class="btn btn-secondary" id="openDiagnosticsHomeBtn">View &amp; Export Logs</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- Incoming Call Modal -->
+  <div class="modal-backdrop hidden" id="incomingCallModal">
+    <div class="modal-sheet" style="text-align:center;">
+      <p class="pill" style="margin-bottom:12px;"><span class="dot online"></span> Incoming Video Call</p>
+      <h2 id="incomingCallerName" style="font-size:1.5rem; margin-bottom:20px;">Partner</h2>
+      <div style="display:flex; justify-content:center; gap:14px;">
+        <button class="btn btn-danger" id="declineCallBtn">Decline</button>
+        <button class="btn btn-emerald" id="acceptCallBtn">Accept</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Active Call Stage -->
+  <section class="call-stage hidden" id="callStage">
+    <div class="call-topbar">
+      <div class="pill">
+        <span class="dot online" id="callRouteDot"></span>
+        <span id="callStatusBadge">Connecting…</span>
+      </div>
+      <div style="display:flex; gap:8px;">
+        <button class="btn btn-secondary hidden" id="stopSharingTopBtn" style="min-height:40px; border-color:#F5A623; color:#F5A623;">Stop Sharing</button>
+        <button class="btn btn-secondary" id="inCallDiagBtn" style="min-height:40px;">Diagnostics</button>
+      </div>
+    </div>
+
+    <div class="banner-warn hidden" id="callNetworkBanner">Weak network — prioritizing voice audio…</div>
+
+    <div class="primary-viewport" id="primaryViewport">
+      <video id="primaryVideoEl" class="camera-cover" autoplay playsinline></video>
+      <video id="vpsMoviePlayerEl" class="hidden" playsinline controls></video>
+      <!-- Hidden dedicated remote audio elements for strict Voice vs Media volume independence -->
+      <audio id="remoteVoiceAudioEl" autoplay></audio>
+      <audio id="remoteScreenAudioEl" autoplay></audio>
+    </div>
+
+    <!-- Floating Draggable Corner-Snap PiP Tiles -->
+    <div class="pip-tile" id="pipPrimaryTile" style="bottom:100px; right:16px;">
+      <video id="pipVideoA" autoplay playsinline muted></video>
+      <div class="pip-label" id="pipLabelA">You (Tap to swap)</div>
+    </div>
+
+    <div class="pip-tile hidden" id="pipSecondaryTile" style="bottom:100px; left:16px;">
+      <video id="pipVideoB" autoplay playsinline muted></video>
+      <div class="pip-label" id="pipLabelB">Partner</div>
+    </div>
+
+    <div class="call-dock" id="callDock">
+      <button class="dock-btn" id="micToggleBtn">Mic On</button>
+      <button class="dock-btn" id="camToggleBtn">Cam On</button>
+      <button class="dock-btn" id="shareMenuBtn">Share</button>
+      <button class="dock-btn" id="audioMenuBtn">Audio</button>
+      <button class="dock-btn" id="fullScreenBtn">Full Screen</button>
+      <button class="dock-btn end" id="endCallBtn">End Call</button>
+    </div>
+  </section>
+
+  <!-- Share Menu Modal (Strictly 2 Options: Share Entire Screen & Play Video from VPS) -->
+  <div class="modal-backdrop hidden" id="shareModal">
+    <div class="modal-sheet">
+      <h2>Share Together</h2>
+      <p class="sub">Cameras and microphones remain active while sharing.</p>
+      <div style="display:flex; flex-direction:column; gap:12px;">
+        <button class="btn btn-primary" id="shareScreenActionBtn">Share Entire Screen</button>
+        <button class="btn btn-secondary" id="shareVpsVideoActionBtn">Play Video from VPS</button>
+        <button class="btn btn-secondary" id="closeShareModalBtn">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Independent Audio Controls Modal -->
+  <div class="modal-backdrop hidden" id="audioModal">
+    <div class="modal-sheet">
+      <h2>Independent Audio Controls</h2>
+      <p class="sub">Adjusts only what you hear on your device — never changes your partner’s audio.</p>
+      <div class="slider-group">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <strong>Call Voice (Partner’s Voice)</strong>
+          <button class="btn btn-secondary" id="muteVoiceLocalBtn" style="min-height:36px; padding:0 12px;">Mute Voice</button>
+        </div>
+        <input type="range" id="voiceVolumeSlider" min="0" max="100" value="100" />
+      </div>
+      <div class="slider-group">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <strong>Media Volume (Movie / Shared Screen)</strong>
+          <button class="btn btn-secondary" id="muteMediaLocalBtn" style="min-height:36px; padding:0 12px;">Mute Media</button>
+        </div>
+        <input type="range" id="mediaVolumeSlider" min="0" max="100" value="100" />
+      </div>
+      <button class="btn btn-primary" id="closeAudioModalBtn" style="width:100%;">Done</button>
+    </div>
+  </div>
+
+  <!-- VPS Video Library Modal -->
+  <div class="modal-backdrop hidden" id="libraryModal">
+    <div class="modal-sheet">
+      <h2>VPS Video Library</h2>
+      <p class="sub" id="librarySubText">Select a video from your VPS folder.</p>
+      <div id="libraryListContainer"></div>
+      <video id="soloPreviewVideo" class="hidden" controls style="width:100%; border-radius:12px; margin-top:12px;"></video>
+      <button class="btn btn-secondary" id="closeLibraryModalBtn" style="width:100%; margin-top:12px;">Close</button>
+    </div>
+  </div>
+
+  <!-- Upload Video Modal -->
+  <div class="modal-backdrop hidden" id="uploadModal">
+    <div class="modal-sheet">
+      <h2>Upload Video to VPS</h2>
+      <p class="sub">Protected by your VPS configuration password. Never stored in the browser.</p>
+      <div class="input-row">
+        <input type="file" id="uploadFileInput" accept="video/mp4,video/webm,video/x-matroska,video/quicktime,.mp4,.mkv,.webm,.mov" />
+      </div>
+      <div class="input-row">
+        <input type="password" id="uploadPasswordInput" placeholder="Enter VPS Upload Password" autocomplete="off" />
+      </div>
+      <p class="sub" id="uploadStatusText"></p>
+      <div style="display:flex; gap:10px;">
+        <button class="btn btn-primary" id="startUploadBtn">Upload Video</button>
+        <button class="btn btn-secondary" id="closeUploadModalBtn">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Diagnostics Modal -->
+  <div class="modal-backdrop hidden" id="diagnosticsModal">
+    <div class="modal-sheet">
+      <h2>Merged Redacted Diagnostics</h2>
+      <p class="sub">Unified timeline across Android, Companion PWA &amp; Oracle VPS (SDP, IPs, credentials &amp; paths redacted).</p>
+      <div class="timeline-log" id="diagnosticsLogBox">Loading diagnostics…</div>
+      <div style="display:flex; gap:10px; margin-top:14px; flex-wrap:wrap;">
+        <button class="btn btn-primary" id="exportDiagnosticsBtn">Export Merged Report</button>
+        <button class="btn btn-secondary" id="refreshDiagnosticsBtn">Refresh</button>
+        <button class="btn btn-secondary" id="closeDiagnosticsModalBtn">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/diagnostics.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>

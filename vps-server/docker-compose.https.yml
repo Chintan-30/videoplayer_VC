@@ -1,0 +1,24 @@
+# Optional standalone HTTPS reverse proxy overlay when NOT using Coolify/Traefik on ports 80/443:
+# Usage: docker compose -f docker-compose.yml -f docker-compose.https.yml up -d --build
+services:
+  caddy:
+    image: caddy:2.8-alpine
+    container_name: watch-together-caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      - VPS_DOMAIN=${VPS_DOMAIN:-watch-together-ai.132-226-187-22.sslip.io}
+      - ACME_EMAIL=${ACME_EMAIL:-admin@watch-together.local}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - watch-together
+
+volumes:
+  caddy_data:
+  caddy_config:

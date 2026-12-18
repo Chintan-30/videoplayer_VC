@@ -1,0 +1,6 @@
+{
+  "name": "Watch Together",
+  "description": "Private two-person video calling, screen sharing, and synchronized VPS watch parties.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
